@@ -2,12 +2,23 @@
 // It serves index.html, relays player positions / chat / shots, relays WebRTC voice signalling and keeps the practice-range leaderboard.
 const http = require('http'), fs = require('fs'), path = require('path'), { WebSocketServer } = require('ws');
 const PORT = +process.env.PORT || 3000, MAX = 16;
+const ASSETS = new Map([
+  ['/vendor/three.min.js', path.join(__dirname, 'vendor/three.min.js')]
+]);
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') { res.end('ok'); return; }
-  if (req.url === '/' || req.url.startsWith('/index.html')) {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('ok'); return; }
+  if (url.pathname === '/' || url.pathname === '/index.html') {
     fs.readFile(path.join(__dirname, 'index.html'), (e, d) => {
       if (e) { res.writeHead(404); res.end('index.html must be next to server.js'); return; }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(d);
+    }); return;
+  }
+  const asset = ASSETS.get(url.pathname);
+  if (asset) {
+    fs.readFile(asset, (e, d) => {
+      if (e) { res.writeHead(404); res.end('Three.js runtime asset not found'); return; }
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=86400' }); res.end(d);
     }); return;
   }
   res.writeHead(404); res.end('Not found');
